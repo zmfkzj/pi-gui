@@ -79,7 +79,7 @@ test("tool names follow Pi's mcp__<server>__<tool> rule", () => {
   assert.equal(serverToolOf("mcp__codegraph__codegraph_explore"), undefined);
 });
 
-test("policy: while a viewer runs, act paste is typed instead; too long is refused unchanged; read-only still refused first", () => {
+test("policy: while a viewer runs, act paste is typed instead; too long is refused unchanged; read-only roles get the same handling", () => {
   const lines: string[] = [];
   let viewing = true;
   const options = { allowPhysicalDesktop: false, viewerRunning: () => viewing, log: (line: string) => lines.push(line) };
@@ -109,7 +109,9 @@ test("policy: while a viewer runs, act paste is typed instead; too long is refus
   assert.equal(routeToolCall("act", plain, options), undefined);
   assert.equal((plain.operation as { type: string }).type, "paste", "no viewer: upstream's paste");
   viewing = true;
-  assert.match(routeToolCall("act", { operation: { type: "paste", focus, text: "q" } }, { ...options, readOnlyRole: "verify" })!, /read-only/);
+  const readOnlyPaste: Record<string, unknown> = { operation: { type: "paste", focus, text: "q" } };
+  assert.equal(routeToolCall("act", readOnlyPaste, { ...options, readOnlyRole: "verify" }), undefined, "a read-only role acts on its own desktop");
+  assert.equal((readOnlyPaste.operation as { type: string }).type, "keyboard", "and its paste is typed while viewing too");
 });
 
 test("policy: private desktop by default, foreground refused unless opted in", () => {
@@ -142,10 +144,18 @@ test("policy: private desktop by default, foreground refused unless opted in", (
   assert.match(routeToolCall("list_desktop", { desktop: "elsewhere" }, optedIn)!, /not available/);
 });
 
-test("guidance names the physical-screen tools only when they exist", () => {
-  assert.match(desktopGuidance(false), /private desktop/);
-  assert.doesNotMatch(desktopGuidance(false), /physical/);
-  assert.match(desktopGuidance(true), /only when the user explicitly asks you to act on their own screen/);
+test("guidance names triggers, the compact flow, delegation with gui: true, and the physical-screen tools only when they exist", () => {
+  const compact = desktopGuidance(false);
+  assert.match(compact, /private desktop/);
+  assert.match(compact, /skill pi-gui/);
+  assert.match(compact, /launching a desktop or Electron app, screenshots, checking rendered UI or a visual change, reproducing a bug by clicking/);
+  assert.match(compact, /browser_\* reads and drives web pages/);
+  assert.match(compact, /mcp__computer_use__help \{action\}.*mcp__computer_use__dispatch \{action, arguments\}/);
+  assert.match(compact, /orche_task, pass gui: true.*read-only roles may click and type/);
+  assert.doesNotMatch(compact, /physical/);
+  assert.doesNotMatch(desktopGuidance(false, "direct"), /dispatch/);
+  assert.match(desktopGuidance(false, "direct"), /list_desktop → launch_application → observe → act/);
+  assert.match(desktopGuidance(true), /computer_use_\* \(without the mcp__ prefix\).*only when the user explicitly asks you to act on their own screen/);
 });
 
 test("sessionOf reads only upstream's header line", () => {

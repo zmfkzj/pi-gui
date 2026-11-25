@@ -77,11 +77,15 @@ changing upstream:
 
 ## Use
 
+- **Skill:** `skills/pi-gui/SKILL.md` (registered in `pi.skills`) tells agents when to use the private desktop (app
+  launch, screenshots, UI/rendering checks, click-to-reproduce bugs, sign-in/2FA web flows, desktop and Electron apps)
+  and how it differs from `browser_fetch`, `browser_*`, `orche_task gui: true` and the physical-screen `computer_use_*`
+  tools. The upstream `computer-use-mcp` skill is no longer registered; the pi-gui skill links to it as a reference.
 - **Main session:** the `computer-use` server is registered at session start when the prerequisites are present. The
   model sees `mcp__computer_use__help` and `mcp__computer_use__dispatch` (compact mode).
 - **orche workers:** `orche_task { role, request, gui: true }`. pi-gui answers orche's `gui` capability request with the
   extensions for that worker's own session (Pi's MCP extension, limited to this server, plus pi-gui's routing hook), the
-  tool names to allow (the six direct tools; without `act` for read-only roles) and short instructions. Workers without `gui` get nothing: no MCP extension,
+  tool names to allow (the six direct tools, `act` included for every role) and short instructions. Workers without `gui` get nothing: no MCP extension,
   no process. This is also the way a worker browses the web interactively (rendered pages, tabs, clicks, forms,
   sign-in): see [Workers and web browsers](#workers-and-web-browsers).
 - `/gui` or `/gui status`: enabled state, MCP connection, backend, tool mode, desktop policy, private session id, health.
@@ -167,15 +171,15 @@ request. orche workers load neither the physical-desktop extension nor this sect
 Two boundaries apply to every worker desktop (`src/policy.ts`, `src/browsers.ts`). Both are enforced by the routing hook
 before a call reaches the server, on the direct tools and inside compact `dispatch`.
 
-**Role.** Workers of read-only roles (orche's explore, answer, verify, and any request without role information) get an
-**observe-only** desktop: `list_desktop`, `launch_application`, `activate_window`, `observe`, `wait_for` (and `help`).
-`act` (clicks, typing, paste, `set_value`) is left out of their tool allowlist. It is also refused by the hook if called
-anyway, as is any other or unknown operation and a malformed `dispatch`. The refusal tells the worker to report that the
-task needs `orche_task` with role `implement` and `gui: true`, and that public pages can be read with `browser_fetch`.
-`gui: true` and `allowWorkerUserBrowserProfiles` do not lift this. Writing roles (implement, game-asset, video) get `act`.
-The role is part of the capability key, so a reused worker whose role changes gets a fresh desktop. *Changed:* before
-this, read-only roles had `act` and were only told not to change anything; a verify or answer task that must click
-or type in a GUI app now needs a writing-role worker.
+**Role.** Read-only roles (orche's explore, answer, verify, and any request without role information) are read-only for
+the **workspace**, not for their own private desktop: they get all six operations, `act` included (clicks, typing,
+paste, `set_value`), so an answer, explore or verify worker can click through the UI it investigates, reproduces or
+verifies. The hook still refuses any other or unknown operation and a malformed `dispatch` for them (fail closed), and
+their instructions tell them not to change project files through an app and not to submit, publish, purchase, upload,
+send or change accounts unless the assignment asks for that step. The persistent agent browser profile stays with
+writing roles (implement, game-asset, video). The private desktop is not a filesystem sandbox: apps run as the user.
+The role is part of the capability key, so a reused worker whose role changes gets a fresh desktop. *Changed:* read-only
+roles used to get an observe-only desktop (no `act`) and had to hand interactive GUI work to an implement worker.
 
 **Browser profiles.** A worker's private desktop has its own XDG config/data/state directories under the runner's
 runtime directory, which the runner deletes when the desktop ends (`rm -rf` in upstream's `run-isolated-session.sh`).

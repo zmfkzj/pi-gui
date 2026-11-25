@@ -177,14 +177,16 @@ test("worker web defaults: GIO and xdg-mime resolve web links to the pinned hand
   assert.match(readFileSync(join(pinned.XDG_CONFIG_DIRS!.split(":")[0]!, "kde-mimeapps.list"), "utf8"), /^\[Default Applications\]$/m);
 });
 
-test("policy: read-only workers may only observe, on both tool surfaces, failing closed", () => {
+test("policy: read-only workers run every private-desktop operation (act included), on both tool surfaces, failing closed otherwise", () => {
   const options = { allowPhysicalDesktop: false, readOnlyRole: "verify" };
-  assert.match(routeToolCall("act", { operation: {} }, options)!, /act is refused: this worker's role \(verify\) is read-only/);
-  assert.match(routeToolCall("dispatch", { action: "act", arguments: {} }, options)!, /act is refused/);
-  assert.match(routeToolCall("dispatch", { action: "act" }, options)!, /dispatch "act" is refused/);
+  assert.equal(routeToolCall("act", { operation: {} }, options), undefined);
+  assert.equal(routeToolCall("dispatch", { action: "act", arguments: {} }, options), undefined);
+  assert.match(routeToolCall("dispatch", { action: "act" }, options)!, /dispatch "act" is refused: this worker's role \(verify\) is read-only for the workspace/);
   assert.match(routeToolCall("dispatch", { arguments: {} }, options)!, /dispatch null is refused/);
   assert.match(routeToolCall("future_tool", {}, options)!, /future_tool is refused/);
-  for (const operation of ["list_desktop", "launch_application", "activate_window", "observe", "wait_for"]) {
+  assert.match(routeToolCall("dispatch", { action: "future_tool", arguments: {} }, options)!, /future_tool is refused/);
+  assert.match(routeToolCall("list_desktop", { desktop: "foreground" }, options)!, /not available/, "the physical desktop stays refused");
+  for (const operation of ["list_desktop", "launch_application", "activate_window", "observe", "act", "wait_for"]) {
     assert.equal(routeToolCall(operation, {}, options), undefined, operation);
     assert.equal(routeToolCall("dispatch", { action: operation, arguments: {} }, options), undefined, operation);
   }

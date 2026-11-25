@@ -237,38 +237,38 @@ const tool = (name: string) => `mcp__computer_use__${name}`;
 const reachedServer = (result: { text: string }) => /^Desktop: \w+ session=/.test(result.text);
 const act = { target: { app_instance_id: "app-1", window_instance_id: "win-1" }, source_observation: { observation_id: "obs-1" }, operation: { type: "semantic", action: { type: "invoke" } } };
 
-test("worker capability: read-only roles get an observe-only desktop, enforced before the server (direct tools)", async () => {
+test("worker capability: read-only roles may act on their own private desktop (direct tools); the workspace boundary stays in the instructions", async () => {
   const { request } = await guiProvider();
+  const all = ["list_desktop", "launch_application", "activate_window", "observe", "act", "wait_for"].map(tool);
   for (const fields of [{ role: "answer", readOnly: true }, { role: "explore", readOnly: true }, { role: "verify", readOnly: true }, {}]) {
     const answer = request(fields);
-    assert.deepEqual(answer.tools, ["list_desktop", "launch_application", "activate_window", "observe", "wait_for"].map(tool), JSON.stringify(fields));
-    assert.match(answer.instructions, /Your role is read-only, so this desktop is observe-only/);
-    assert.doesNotMatch(answer.instructions, /→ act/);
+    assert.deepEqual(answer.tools, all, JSON.stringify(fields));
+    assert.match(answer.instructions, /Your role is read-only for the workspace, not for this desktop: you may click, type and fill forms in its apps \(act\)/);
+    assert.match(answer.instructions, /Do not submit, publish, purchase, upload, send or change accounts/);
+    assert.match(answer.instructions, /→ act → observe again/);
+    assert.doesNotMatch(answer.instructions, /observe-only/);
   }
   const implement = request({ role: "implement", readOnly: false });
-  assert.ok(implement.tools.includes(tool("act")));
+  assert.deepEqual(implement.tools, all);
   assert.doesNotMatch(implement.instructions, /read-only/);
   assert.notEqual(implement.key, request({ role: "answer", readOnly: true }).key, "a role change replaces the worker");
 
-  // Even with act in the session's allowlist, the routing hook refuses it before it reaches the server.
-  const [refused, observed] = await runWorker(request({ role: "answer", readOnly: true }), [[tool("act"), { ...act }], [tool("observe"), { target: act.target }]], [tool("act")]);
-  assert.equal(refused!.isError, true);
-  assert.equal(reachedServer(refused!), false);
-  assert.match(refused!.text, /act is refused: this worker's role \(answer\) is read-only.*orche_task with role implement and gui: true.*browser_fetch/s);
+  // act of a read-only role reaches the server (its own private desktop), like observe.
+  const [acted, observed] = await runWorker(request({ role: "answer", readOnly: true }), [[tool("act"), { ...act }], [tool("observe"), { target: act.target }]]);
+  assert.equal(reachedServer(acted!), true, acted!.text);
   assert.equal(reachedServer(observed!), true, observed!.text);
-  const [missingRole] = await runWorker(request({}), [[tool("act"), { ...act }]], [tool("act")]);
-  assert.match(missingRole!.text, /role \(unspecified\) is read-only/);
+  const [missingRole] = await runWorker(request({}), [[tool("act"), { ...act }]]);
+  assert.equal(reachedServer(missingRole!), true, missingRole!.text);
   const [allowed] = await runWorker(implement, [[tool("act"), { ...act }]]);
   assert.equal(reachedServer(allowed!), true, allowed!.text);
 
-  // The user's browser-profile opt-in does not lift the role boundary.
-  const optedIn = (await guiProvider({ allowWorkerUserBrowserProfiles: true })).request({ role: "verify", readOnly: true });
-  assert.ok(!optedIn.tools.includes(tool("act")));
-  const [stillRefused] = await runWorker(optedIn, [[tool("act"), { ...act }]], [tool("act")]);
-  assert.equal(reachedServer(stillRefused!), false);
+  // The private desktop stays the only one: an explicit foreground request is still refused for every role.
+  const [foreground] = await runWorker(request({ role: "verify", readOnly: true }), [[tool("list_desktop"), { scope: "windows", desktop: "foreground" }]]);
+  assert.equal(reachedServer(foreground!), false);
+  assert.match(foreground!.text, /desktop "foreground" is not available/);
 });
 
-test("worker capability: compact dispatch has the same boundary, failing closed on malformed input", async () => {
+test("worker capability: compact dispatch lets read-only roles act, still failing closed on malformed or unknown actions", async () => {
   const { request } = await guiProvider({ workerMode: "compact" });
   const answer = request({ role: "answer", readOnly: true });
   assert.deepEqual(answer.tools, [tool("help"), tool("dispatch")]);
@@ -277,11 +277,12 @@ test("worker capability: compact dispatch has the same boundary, failing closed 
     [tool("dispatch"), { action: "act" }],
     [tool("dispatch"), { action: "launch_application", arguments: { desktop_id: "firefox.desktop" } }],
     [tool("dispatch"), { action: "launch_application", arguments: { desktop_id: "google-chrome.desktop" } }],
+    [tool("dispatch"), { action: "run_shell", arguments: {} }],
   ]);
-  assert.deepEqual(found.map(reachedServer), [false, false, false, true], found.map(result => result.text).join("\n"));
-  assert.match(found[0]!.text, /act is refused: this worker's role \(answer\) is read-only/);
-  assert.match(found[1]!.text, /dispatch "act" is refused/);
+  assert.deepEqual(found.map(reachedServer), [true, false, false, true, false], found.map(result => result.text).join("\n"));
+  assert.match(found[1]!.text, /dispatch "act" is refused: this worker's role \(answer\) is read-only for the workspace/);
   assert.match(found[2]!.text, /firefox\.desktop is refused/);
+  assert.match(found[4]!.text, /run_shell is refused: this worker's role \(answer\) is read-only for the workspace.*known desktop operations/s);
   const [written] = await runWorker(request({ role: "implement", readOnly: false }), [[tool("dispatch"), { action: "act", arguments: { ...act } }]]);
   assert.equal(reachedServer(written!), true, written!.text);
 });
@@ -359,9 +360,9 @@ test("worker capability: the installed snap Chromium runs only through pi-gui's 
   const offEnv = payload((await runWorker(refusedProvider, [launch("org.kde.kwrite.desktop")]))[0]!.text).env;
   assert.equal(offEnv.TMPDIR, process.env.TMPDIR ?? null);
   assert.equal(offEnv.BROWSER!.endsWith("/true"), true, offEnv.BROWSER!);
-  // A read-only role still only observes; the user's opt-in does not use the temporary-profile entry.
+  // A read-only role acts on its own desktop too; the user's opt-in does not use the temporary-profile entry.
   const readOnly = request({ role: "verify", readOnly: true });
-  assert.ok(!readOnly.tools.includes(tool("act")));
+  assert.ok(readOnly.tools.includes(tool("act")));
   const optedIn = (await guiProvider({ allowWorkerUserBrowserProfiles: true }, { apps, snapChromium: () => ({ ok: true, userRuntime }) })).request({ role: "implement", readOnly: false });
   const [optedEnv] = await runWorker(optedIn, [launch("chromium_chromium.desktop")]);
   assert.equal(payload(optedEnv!.text).env.TMPDIR, process.env.TMPDIR ?? null);

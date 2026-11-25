@@ -14,9 +14,10 @@ export interface PolicyOptions {
   /** Worker desktops: a reason to refuse launching this desktop ID (a browser that would open the user's profile; browsers.ts). */
   checkLaunch?: (desktopId: string) => string | undefined;
   /**
-   * Worker of a read-only role (orche explore/answer/verify, or no role given): only {@link OBSERVE_OPERATIONS} run.
-   * `act` (clicks, typing, paste, set_value: form input, submission, upload, sign-in) is refused before it reaches the
-   * server, on both tool surfaces. The value is the role name for the refusal text.
+   * Worker of a read-only role (orche explore/answer/verify, or no role given): read-only for the WORKSPACE, not for its own
+   * private desktop. It may run every {@link PRIVATE_DESKTOP_OPERATIONS} operation, `act` included (clicks, typing, form
+   * input), to observe, reproduce and verify; anything else (an operation not known here, a malformed compact dispatch)
+   * is refused before it reaches the server (fail closed). The value is the role name for the refusal text.
    */
   readOnlyRole?: string;
   /**
@@ -28,14 +29,17 @@ export interface PolicyOptions {
   log?: (line: string) => void;
 }
 
-/** What a read-only worker may do on its private desktop: look, open apps and wait. Nothing that sends input to an app. */
-export const OBSERVE_OPERATIONS: ReadonlySet<string> = new Set(["list_desktop", "launch_application", "activate_window", "observe", "wait_for"]);
+/**
+ * What a read-only worker may do on its private desktop: look, open apps, wait, and send input to those apps (`act`), so
+ * an answer/explore/verify worker can click through a UI it investigates. The private desktop is not a filesystem
+ * sandbox (apps run as the user); the workspace boundary of the role stays with orche's tools.
+ */
+export const PRIVATE_DESKTOP_OPERATIONS: ReadonlySet<string> = new Set(["list_desktop", "launch_application", "activate_window", "observe", "act", "wait_for"]);
 
 export function readOnlyRefusal(operation: string, role: string): string {
-  return `${operation} is refused: this worker's role (${role}) is read-only, so its private desktop is observe-only `
-    + `(${[...OBSERVE_OPERATIONS].join(", ")}). Clicking, typing, form input, submission, upload and sign-in need a worker with `
-    + "a writing role: report that the task needs orche_task with role implement and gui: true, delegated explicitly by the main session. "
-    + "Public web pages can still be read with browser_fetch.";
+  return `${operation} is refused: this worker's role (${role}) is read-only for the workspace, and its private desktop runs only `
+    + `the known desktop operations (${[...PRIVATE_DESKTOP_OPERATIONS].join(", ")}; compact: dispatch {action, arguments} with one of them). `
+    + "Retry with one of those operations. Public web pages can still be read with browser_fetch.";
 }
 
 /** Longest text of one keyboard `type` event, in Unicode scalar values (upstream's limit). */
@@ -75,7 +79,7 @@ const refusal = (what: string) =>
 
 /** Route one operation (`list_desktop`, `act`, ...). Mutates `args`; returns a reason to block the call. */
 export function routeOperation(operation: string, args: Record<string, unknown>, options: PolicyOptions): string | undefined {
-  if (options.readOnlyRole !== undefined && !OBSERVE_OPERATIONS.has(operation)) return readOnlyRefusal(operation, options.readOnlyRole);
+  if (options.readOnlyRole !== undefined && !PRIVATE_DESKTOP_OPERATIONS.has(operation)) return readOnlyRefusal(operation, options.readOnlyRole);
   const select = (): string | undefined => {
     const desktop = args.desktop;
     if (desktop === undefined) {
@@ -135,12 +139,18 @@ export function sessionOf(content: readonly { type: string; text?: string }[]): 
 export const GUIDANCE_SECTION = "pi-gui";
 
 /**
- * The main session's system prompt section: what the computer-use tools reach. `physical` when tools of another extension
- * that controls the user's own screen (`computer_use_*`, e.g. @amaster.ai/pi-computer-use) are registered too.
+ * The main session's system prompt section: what the computer-use tools reach, when to use them, and how. `physical` when
+ * tools of another extension that controls the user's own screen (`computer_use_*`, e.g. @amaster.ai/pi-computer-use) are
+ * registered too. `mode` is the main session's tool surface (compact: help + dispatch).
  */
-export function desktopGuidance(physical: boolean): string {
+export function desktopGuidance(physical: boolean, mode: "compact" | "direct" = "compact"): string {
+  const how = mode === "compact"
+    ? "Call mcp__computer_use__help {action} for an action's schema, then mcp__computer_use__dispatch {action, arguments}: list_desktop → launch_application → observe → act → observe."
+    : "Flow: list_desktop → launch_application → observe → act → observe.";
   return [
-    "GUI: the mcp__computer_use__* tools operate your own private desktop, a separate KDE Wayland session that the user does not see. Use it for GUI work; tell the user what you observed there, since they cannot see it.",
+    "GUI (skill pi-gui): the mcp__computer_use__* tools operate your own private desktop, a separate KDE Wayland session that the user does not see. Use it when a task needs a running GUI: launching a desktop or Electron app, screenshots, checking rendered UI or a visual change, reproducing a bug by clicking, or a web flow that needs real clicks, forms or sign-in (browser_* reads and drives web pages; this desktop runs whole apps). Tell the user what you observed there, since they cannot see it.",
+    how,
+    "When you delegate with orche_task, pass gui: true for such work (any role: read-only roles may click and type on their own desktop) instead of doing it yourself.",
     ...(physical ? ["Tools named computer_use_* (without the mcp__ prefix) control the user's physical screen and apps. Use them only when the user explicitly asks you to act on their own screen."] : []),
   ].join(" ");
 }

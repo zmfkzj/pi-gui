@@ -2,7 +2,7 @@ import { createMcpExtension, type ExtensionAPI, type ExtensionFactory } from "@e
 import { SERVER_NAME, serverToolOf, toolNames, type McpStdioServerConfig } from "./backend.ts";
 import type { ToolMode } from "./config.ts";
 import type { GuiLog } from "./log.ts";
-import { OBSERVE_OPERATIONS, routeToolCall, sessionOf, type PolicyOptions } from "./policy.ts";
+import { routeToolCall, sessionOf, type PolicyOptions } from "./policy.ts";
 import type { ViewRegistry } from "./viewer.ts";
 
 /**
@@ -118,7 +118,7 @@ export function workerInstructions(mode: ToolMode, options: { readOnly?: boolean
   ];
   const readOnly = options.readOnly !== false;
   const readOnlyLine = !readOnly ? [] : [
-    `Your role is read-only, so this desktop is observe-only: ${[...OBSERVE_OPERATIONS].join(", ")}. act (clicks, typing, paste, form input) is refused before it runs. When the task needs input in an app (navigating a page, submitting, uploading, signing in), stop and report that it needs a worker with a writing role (orche_task role implement with gui: true, delegated by the main session). Read public web pages with browser_fetch.`,
+    "Your role is read-only for the workspace, not for this desktop: you may click, type and fill forms in its apps (act) to investigate, reproduce and verify. Do not change the workspace through an app either (no saving, moving or deleting project files from a GUI app). Do not submit, publish, purchase, upload, send or change accounts or external data unless the assignment explicitly asks for that step; report what such a step would do instead.",
   ];
   const tools = mode === "compact" ? `${first} and ${second}` : "the mcp__computer_use__* tools";
   const howTo = mode === "compact"
@@ -126,7 +126,7 @@ export function workerInstructions(mode: ToolMode, options: { readOnly?: boolean
     : "Each tool documents its own arguments.";
   return [
     `Private GUI desktop: ${tools} operate a KDE Wayland desktop of your own. The user does not see it; it is not their screen, and other workers have their own.`,
-    `${howTo} Typical flow: list_desktop {scope: "applications"} → launch_application {desktop_id} → list_desktop {scope: "windows"} until the window is listed (windows are found through accessibility; window_opened waits need compositor app IDs, which KWin may not provide) → observe {target, view: "both"}${readOnly ? "" : " → act → observe again"}. Copy returned IDs unchanged.`,
+    `${howTo} Typical flow: list_desktop {scope: "applications"} → launch_application {desktop_id} → list_desktop {scope: "windows"} until the window is listed (windows are found through accessibility; window_opened waits need compositor app IDs, which KWin may not provide) → observe {target, view: "both"} → act → observe again. Copy returned IDs unchanged.`,
     "Apps that start other programs (terminals, KRunner, System Settings) are refused here, and links opened by an app go only to the browser allowed below (or nowhere).",
     "Apps there run as the user with the user's files and network: stay within the assignment, and report GUI evidence (what you observed) in your result.",
     "When a step needs the user (a sign-in, 2FA code, CAPTCHA or consent screen), do not guess credentials or work around it: leave the app on that screen and end the assignment, reporting that user sign-in is needed on this desktop. The user can open it with /gui view and then reuse you with the same desktop.",

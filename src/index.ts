@@ -6,7 +6,7 @@ import {
 } from "./backend.ts";
 import { DEFAULT_GUI_CONFIG, loadGuiConfig, type GuiConfig, type LoadedGuiConfig } from "./config.ts";
 import { GuiLog } from "./log.ts";
-import { desktopGuidance, GUIDANCE_SECTION, OBSERVE_OPERATIONS, routeToolCall, sessionOf } from "./policy.ts";
+import { desktopGuidance, GUIDANCE_SECTION, PRIVATE_DESKTOP_OPERATIONS, routeToolCall, sessionOf } from "./policy.ts";
 import {
   backendVersion, checkPrerequisites, doctorStatuses, privateDesktopSmoke, upstreamDoctor, type PrerequisiteReport, type SmokeResult,
 } from "./prerequisites.ts";
@@ -196,7 +196,7 @@ export function createGuiExtension(options: GuiExtensionOptions = {}) {
       const { sections } = event.systemPromptOptions;
       if (!registered) { delete sections[GUIDANCE_SECTION]; return; }
       const physical = pi.getAllTools().some(tool => /^computer_use_/.test(tool.name) && tool.exposure !== "hidden");
-      sections[GUIDANCE_SECTION] = desktopGuidance(physical);
+      sections[GUIDANCE_SECTION] = desktopGuidance(physical, loaded.config.mode);
     });
 
     // Desktop routing for this session's own server (worker sessions install the same hook through guiSessionExtension).
@@ -247,9 +247,11 @@ export function createGuiExtension(options: GuiExtensionOptions = {}) {
       // A fresh tag per answer: it marks this worker's server (and its private desktop) for /gui view. It is not part
       // of the key, so a reused worker keeps its session; factories load only into a newly spawned one.
       const tag = newViewTag();
-      // Read-only unless orche says the role writes (a request without role information is read-only): observe-only
-      // desktop, enforced by the routing hook and the tool allowlist. Browsers only with a disposable profile, programs
-      // that start other programs refused, and links pinned to a disposable browser, unless the user opted in.
+      // Read-only unless orche says the role writes (a request without role information is read-only). Read-only is about the
+      // workspace: such a worker still clicks and types on its own private desktop (act), but the routing hook refuses any
+      // operation outside the known private-desktop set (fail closed), and the agent browser profile stays with writing roles.
+      // Browsers only with a disposable profile, programs that start other programs refused, and links pinned to a
+      // disposable browser, unless the user opted in.
       const readOnly = data.readOnly !== false;
       const role = typeof data.role === "string" && data.role ? data.role : "unspecified";
       const userProfiles = config.allowWorkerUserBrowserProfiles;
@@ -285,7 +287,7 @@ export function createGuiExtension(options: GuiExtensionOptions = {}) {
           return data.provide({ error: `GUI unavailable: cannot write the worker desktop's web defaults (${error instanceof Error ? error.message : String(error)})` });
         }
       }
-      const workerTools = readOnly ? names.filter(name => OBSERVE_OPERATIONS.has(serverToolOf(name) ?? "") || serverToolOf(name) === "help" || serverToolOf(name) === "dispatch") : names;
+      const workerTools = readOnly ? names.filter(name => PRIVATE_DESKTOP_OPERATIONS.has(serverToolOf(name) ?? "") || serverToolOf(name) === "help" || serverToolOf(name) === "dispatch") : names;
       data.provide({
         key: JSON.stringify({ server, mode: config.workerMode, readOnly, userProfiles }),
         tools: workerTools,

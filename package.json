@@ -5,10 +5,10 @@
   "type": "module",
   "license": "MIT",
   "keywords": ["pi-package", "pi-extension", "computer-use", "mcp", "wayland", "kde"],
-  "files": ["src", "bin", "README.md"],
+  "files": ["src", "bin", "skills", "README.md"],
   "pi": {
     "extensions": ["./src/index.ts"],
-    "skills": ["./node_modules/@mirsella/opencode-computer-use-mcp/skills"]
+    "skills": ["./skills"]
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
