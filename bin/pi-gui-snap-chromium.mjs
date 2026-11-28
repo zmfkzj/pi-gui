@@ -67,10 +67,18 @@ export const profileOf = dir => join(dir, "config", "chromium");
 
 /**
  * sha256 of the chromium app's command chain (meta/snap.yaml `apps.chromium.command-chain` and each script's content)
- * that was read and verified: it runs before pi-gui's script inside the confinement and does not touch a profile
- * (chromium snap revisions 3548 and 3554, 155.0.8059.39). A different chain is refused until it is verified again.
+ * that was read and verified: it runs before pi-gui's script inside the confinement and does not touch a profile.
+ * - d1d5d9a8…: chromium snap revisions 3548, 3554 and 3583 (gpu-2404-wrapper, desktop-launch).
+ * - 1a3ab09f…: revision 3604 (158.0.8127.36). The only change from 3583 is gpu-2404-wrapper → gpu-2604-wrapper,
+ *   which differs in the content snap it sources (`$SNAP/gpu-2604/bin/gpu-2604-provider-wrapper`, mesa-2604); that
+ *   provider only sets library/driver search paths (LD_LIBRARY_PATH, GBM/VA/EGL/Vulkan dirs, XDG_DATA_DIRS) and execs
+ *   the command. desktop-launch, hooks-configure-fonts and run are byte-identical to 3583.
+ * A different chain is refused until it is verified again.
  */
-export const VERIFIED_CHAINS = new Set(["d1d5d9a8cda1f912d212e72207a98ebfbf0613b64fbfcf1376cef1ad6aee0722"]);
+export const VERIFIED_CHAINS = new Set([
+  "d1d5d9a8cda1f912d212e72207a98ebfbf0613b64fbfcf1376cef1ad6aee0722",
+  "1a3ab09f8c8088362b58842bf9824157ddfe092038e5bbeaf20ccc2e237a0146",
+]);
 
 /** Flags before the URLs. pi-gui's script puts `--user-data-dir=<launch>/config/chromium` first. */
 export const BROWSER_FLAGS = [

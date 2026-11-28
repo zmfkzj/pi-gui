@@ -74,6 +74,9 @@ test("snap Chromium is offered only with a verified command chain and no policy 
   assert.match(reason(installed, { "/etc/chromium-browser/policies/managed": Object.assign(new Error("EACCES"), { code: "EACCES" }) })!, /cannot be checked \(EACCES\)/);
   // This machine: when the snap is installed, its current revision's chain is the verified one.
   if (existsSync("/snap/chromium/current/meta/snap.yaml")) assert.equal(chainReason(`/snap/chromium/${currentRevision()}`), undefined);
+  // Revisions whose chains were read and verified stay accepted while installed (3583: gpu-2404; 3604: gpu-2604).
+  for (const revision of ["3583", "3604"]) if (existsSync(`/snap/chromium/${revision}/meta/snap.yaml`)) assert.equal(chainReason(`/snap/chromium/${revision}`), undefined, revision);
+  assert.ok(VERIFIED_CHAINS.has("1a3ab09f8c8088362b58842bf9824157ddfe092038e5bbeaf20ccc2e237a0146"), "revision 3604's chain");
 });
 
 test("room on the user's runtime tmpfs is required before anything is created", () => {
