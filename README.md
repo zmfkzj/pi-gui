@@ -415,7 +415,7 @@ set `allowPhysicalDesktop`, `allowWorkerUserBrowserProfiles`, `workerBrowserProf
   "args": null,
   "mode": "compact",
   "workerMode": "direct",
-  "exposure": "direct",
+  "exposure": "deferred",
   "allowPhysicalDesktop": false,
   "allowWorkerUserBrowserProfiles": false,
   "workerBrowserProfile": null,
@@ -434,7 +434,7 @@ set `allowPhysicalDesktop`, `allowWorkerUserBrowserProfiles`, `workerBrowserProf
 | `args` | `null` | Full arguments; must contain `mcp` (e.g. `["-y", "@mirsella/opencode-computer-use-mcp@0.6.0", "mcp"]`). `--compact-tools` is added in compact mode. |
 | `mode` | `"compact"` | Main session tool surface. `compact`: `help` + `dispatch` (2 tools, ~0.9 KB of declarations). `direct`: the six operations (~13 KB). |
 | `workerMode` | `"direct"` | Tool surface of GUI workers, which are spawned for GUI work. |
-| `exposure` | `"direct"` | Pi exposure in the main session (`direct`, `deferred`, `codemode`). Workers always use `direct`. |
+| `exposure` | `"deferred"` | Pi exposure in the main session (`deferred`, `direct`, `codemode`). `deferred` (default since 2026-12-07): no computer-use schema in ordinary requests; Pi lists the server in its `mcp_servers` prompt section, the `pi-gui` guidance tells the model to call `tool_search` (query `computer_use`) first, and the loaded tools stay declared on that branch. `direct` declares them in every request (the earlier default). Workers always use `direct`. |
 | `allowPhysicalDesktop` | `false` | See above. |
 | `allowWorkerUserBrowserProfiles` | `false` | Workers may also launch browsers that use the user's own profile. See [Workers and web browsers](#workers-and-web-browsers). |
 | `workerBrowserProfile` | `null` | User config only. A name: writing-role workers may also launch `pi-gui-chromium-agent-profile.desktop`, snap Chromium with that persistent agent-only profile (sign-ins kept across browsers and desktops, one desktop at a time). See [Agent browser profile](#agent-browser-profile-opt-in-persistent-sign-ins). |
@@ -452,7 +452,7 @@ Measured with Pi 1.0.2 and `cliproxyapi/claude-opus-5-5` (thinking low), one pro
 
 Direct declarations cost ~4.9k tokens on every request of every session; compact costs ~0.3k but needs `help` round
 trips when the GUI is used. Hence compact for the main session, where the GUI is occasional, and direct for GUI workers,
-which exist to use it. `deferred` + `direct` costs nothing until `tool_search` loads the tools (not available in workers).
+which exist to use it. A non-direct exposure costs nothing until `tool_search` loads the tools (not available in workers); that is why the main session's default is compact + `deferred` since 2026-12-07: one `tool_search` call when the GUI is used, no schemas otherwise.
 
 ## Logs
 

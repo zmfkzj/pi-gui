@@ -34,7 +34,9 @@ Do not use it for reading files, running tests, or reading a public page (use th
 
 ## How (main session: compact tools)
 
-The main session has two tools: `mcp__computer_use__help` and `mcp__computer_use__dispatch`.
+The main session has two tools: `mcp__computer_use__help` and `mcp__computer_use__dispatch`. With the default
+exposure (`deferred`) they are not declared until loaded: call `tool_search` with the query `computer_use` first; they
+stay available for the rest of the session branch. (With `"exposure": "direct"` in `gui.config.json` they are always declared.)
 
 1. `help {action}` once per action to get its schema (actions: `list_desktop`, `launch_application`,
    `activate_window`, `observe`, `act`, `wait_for`).

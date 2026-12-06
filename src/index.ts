@@ -190,13 +190,14 @@ export function createGuiExtension(options: GuiExtensionOptions = {}) {
       await views.release(mainTag);
     });
 
-    // Which screen a tool reaches. Direct-exposure MCP servers are not described in the system prompt, and other
+    // Which screen a tool reaches and how to reach it. Pi's `mcp_servers` section lists only non-direct servers in one line;
+    // this section says when to use the private desktop, how to load its tools (deferred: tool_search) and that other
     // extensions (e.g. @amaster.ai/pi-computer-use, `computer_use_*`) may control the user's physical desktop next to us.
     pi.on("before_agent_start", event => {
       const { sections } = event.systemPromptOptions;
       if (!registered) { delete sections[GUIDANCE_SECTION]; return; }
       const physical = pi.getAllTools().some(tool => /^computer_use_/.test(tool.name) && tool.exposure !== "hidden");
-      sections[GUIDANCE_SECTION] = desktopGuidance(physical, loaded.config.mode);
+      sections[GUIDANCE_SECTION] = desktopGuidance(physical, loaded.config.mode, loaded.config.exposure);
     });
 
     // Desktop routing for this session's own server (worker sessions install the same hook through guiSessionExtension).

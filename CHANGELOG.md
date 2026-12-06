@@ -22,6 +22,8 @@
 
 ### Changed
 
+- The main session's default `exposure` is now `deferred` (was `direct`): ordinary requests carry no computer-use schema. Pi lists the server in its `mcp_servers` prompt section and activates `tool_search`; the `pi-gui` guidance section and the skill tell the model to call `tool_search` with the query `computer_use` before `help`/`dispatch` (`desktopGuidance(physical, mode, exposure)`; codemode gets its own sentence). Workers keep `direct`, `"exposure": "direct"` in `gui.config.json` restores the earlier behaviour. `src/config.ts`, `src/policy.ts`, `src/index.ts`, README, `skills/pi-gui/SKILL.md`; tests `test/units.test.ts` (guidance per exposure, default, user override) and `test/extension.test.ts` (real Pi session with Pi's MCP and tool-search extensions: no schema in the first request, `tool_search` loads the compact tools, then `dispatch` runs on the private desktop).
+
 - Development and tests run on Pi 1.2.0: `@earendil-works/pi-coding-agent` and `pi-ai` devDependencies 1.0.2 → 1.2.0 (lock updated); the `*` peer range is unchanged and no code changed.
 
 - `workerMcpExtension()` returns one process-wide factory object (`Symbol.for("pi.orche.worker-mcp-extension")`), shared with pi-codegraph: orche merges capability factories by identity, so a GUI worker that also gets CodeGraph tools loads one MCP extension, not two that would each start the computer-use server.

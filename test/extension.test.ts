@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { Type } from "typebox";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall, InMemoryCredentialStore, type FauxResponseStep } from "@earendil-works/pi-ai";
 import {
-  createAgentSession, createMcpExtension, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager,
+  createAgentSession, createMcpExtension, createToolSearchExtension, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager,
   type AgentSession, type ExtensionAPI, type ExtensionFactory,
 } from "@earendil-works/pi-coding-agent";
 import { NO_RUNTIME_DIR, type Backend } from "../src/backend.ts";
@@ -67,10 +67,19 @@ const call = (name: string, args: Parameters<typeof fauxToolCall>[1]) => fauxAss
 
 test("main session: private desktop by default, sanitized server environment, foreground refused", async () => {
   process.env.WAYLAND_DISPLAY ??= "wayland-test";
+  // Default exposure deferred: the compact tools are not declared until tool_search loads them, as the guidance says.
+  let before: string[] = [];
+  let guidance = "";
   const { session, agentDir } = await startSession([
     noMcpJson(),
+    createToolSearchExtension(),
     createGuiExtension({ snapChromium: noSnap, agentDir: await mkdtemp(join(tmpdir(), "pi-gui-cfg-")), resolve: resolveFake, prerequisites: ready }),
   ], [
+    context => {
+      before = session.getActiveToolNames();
+      guidance = JSON.stringify(context.messages.filter(message => message.role === "system"));
+      return call("tool_search", { query: "computer_use" });
+    },
     call("mcp__computer_use__dispatch", { action: "list_desktop", arguments: { scope: "windows" } }),
     call("mcp__computer_use__dispatch", { action: "list_desktop", arguments: { scope: "windows", desktop: "foreground" } }),
     call("mcp__computer_use__dispatch", { action: "wait_for", arguments: { condition: { type: "human_idle" }, timeout_ms: 1000 } }),
@@ -78,8 +87,13 @@ test("main session: private desktop by default, sanitized server environment, fo
   ]);
   assert.ok(agentDir);
   await session.prompt("use the desktop");
-  assert.ok(["mcp__computer_use__help", "mcp__computer_use__dispatch"].every(name => session.getActiveToolNames().includes(name)), "compact tools are declared directly");
-  const [first, foreground, idle] = results(session);
+  assert.ok(before.includes("tool_search"), "Pi activates tool_search for the deferred server");
+  assert.ok(!before.includes("mcp__computer_use__dispatch"), "no computer-use schema in the first request");
+  assert.match(guidance, /call tool_search with the query \\*"computer_use\\*" first/);
+  assert.match(guidance, /mcp__computer_use \(tool_search\)/, "Pi lists the server in mcp_servers");
+  assert.ok(["mcp__computer_use__help", "mcp__computer_use__dispatch"].every(name => session.getActiveToolNames().includes(name)), "tool_search declared the compact tools");
+  const [search, first, foreground, idle] = results(session);
+  assert.equal(search!.isError, false, search!.text);
   assert.equal(first!.isError, false, first!.text);
   const seen = payload(first!.text);
   assert.equal(seen.operation, "list_desktop");

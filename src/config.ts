@@ -4,7 +4,10 @@ import { PROFILE_NAME } from "../bin/pi-gui-snap-chromium.mjs";
 
 /** Upstream tool surface: `compact` = help/dispatch (`mcp --compact-tools`), `direct` = the six operations. */
 export type ToolMode = "compact" | "direct";
-/** Pi exposure of the server in ordinary sessions. Worker sessions always use `direct`. */
+/**
+ * Pi exposure of the server in ordinary sessions (default `deferred` since 2026-12-07: the schemas are not in every request;
+ * `tool_search` loads them when the GUI is needed). Worker sessions always use `direct`.
+ */
 export type Exposure = "direct" | "deferred" | "codemode";
 
 export interface GuiConfig {
@@ -54,7 +57,7 @@ export const DEFAULT_GUI_CONFIG: Readonly<GuiConfig> = Object.freeze({
   args: null,
   mode: "compact",
   workerMode: "direct",
-  exposure: "direct",
+  exposure: "deferred",
   allowPhysicalDesktop: false,
   allowWorkerUserBrowserProfiles: false,
   workerBrowserProfile: null,

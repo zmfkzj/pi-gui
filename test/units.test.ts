@@ -156,6 +156,23 @@ test("guidance names triggers, the compact flow, delegation with gui: true, and 
   assert.doesNotMatch(desktopGuidance(false, "direct"), /dispatch/);
   assert.match(desktopGuidance(false, "direct"), /list_desktop → launch_application → observe → act/);
   assert.match(desktopGuidance(true), /computer_use_\* \(without the mcp__ prefix\).*only when the user explicitly asks you to act on their own screen/);
+  // Exposure: direct says nothing about loading; deferred (the default config) tells the model to load with tool_search first.
+  assert.doesNotMatch(compact, /tool_search|codemode/);
+  assert.match(desktopGuidance(false, "compact", "deferred"), /call tool_search with the query "computer_use" first.*mcp__computer_use__help/);
+  assert.match(desktopGuidance(false, "compact", "codemode"), /codemode scripts \(namespace mcp__computer_use\)/);
+});
+
+test("the main session's default exposure is deferred; workers keep direct", () => {
+  assert.equal(DEFAULT_GUI_CONFIG.exposure, "deferred");
+  assert.equal(DEFAULT_GUI_CONFIG.mode, "compact");
+  assert.equal(DEFAULT_GUI_CONFIG.workerMode, "direct");
+});
+
+test("a gui.config.json exposure overrides the deferred default (direct restores the earlier behaviour)", async () => {
+  const agentDir = await mkdtemp(join(tmpdir(), "pi-gui-exposure-"));
+  assert.equal((await loadGuiConfig({ cwd: agentDir, agentDir, projectTrusted: false })).config.exposure, "deferred");
+  await writeFile(join(agentDir, "gui.config.json"), JSON.stringify({ exposure: "direct" }));
+  assert.equal((await loadGuiConfig({ cwd: agentDir, agentDir, projectTrusted: false })).config.exposure, "direct");
 });
 
 test("sessionOf reads only upstream's header line", () => {
