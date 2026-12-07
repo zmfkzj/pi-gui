@@ -155,7 +155,7 @@ export function desktopGuidance(physical: boolean, mode: "compact" | "direct" = 
     "GUI (skill pi-gui): the mcp__computer_use__* tools operate your own private desktop, a separate KDE Wayland session that the user does not see. Use it when a task needs a running GUI: launching a desktop or Electron app, screenshots, checking rendered UI or a visual change, reproducing a bug by clicking, or a web flow that needs real clicks, forms or sign-in (browser_* reads and drives web pages; this desktop runs whole apps). Tell the user what you observed there, since they cannot see it.",
     ...reach,
     how,
-    "When you delegate with orche_task, pass gui: true for such work (any role: read-only roles may click and type on their own desktop) instead of doing it yourself.",
+    "When you delegate with orche_task (or orche_spawn in orche direct mode), pass gui: true for such work (any role: read-only roles may click and type on their own desktop) instead of doing it yourself.",
     ...(physical ? ["Tools named computer_use_* (without the mcp__ prefix) control the user's physical screen and apps. Use them only when the user explicitly asks you to act on their own screen."] : []),
   ].join(" ");
 }

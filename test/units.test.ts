@@ -151,7 +151,7 @@ test("guidance names triggers, the compact flow, delegation with gui: true, and 
   assert.match(compact, /launching a desktop or Electron app, screenshots, checking rendered UI or a visual change, reproducing a bug by clicking/);
   assert.match(compact, /browser_\* reads and drives web pages/);
   assert.match(compact, /mcp__computer_use__help \{action\}.*mcp__computer_use__dispatch \{action, arguments\}/);
-  assert.match(compact, /orche_task, pass gui: true.*read-only roles may click and type/);
+  assert.match(compact, /orche_task \(or orche_spawn in orche direct mode\), pass gui: true.*read-only roles may click and type/);
   assert.doesNotMatch(compact, /physical/);
   assert.doesNotMatch(desktopGuidance(false, "direct"), /dispatch/);
   assert.match(desktopGuidance(false, "direct"), /list_desktop → launch_application → observe → act/);

@@ -24,7 +24,8 @@ test("skill: name, bilingual triggers and the tool selection the agents need", (
   assert.match(skill, /`mcp__computer_use__help` and `mcp__computer_use__dispatch`/);
   assert.match(skill, /read-only roles \(`answer`, `explore`, `verify`\) may click, type and fill forms/);
   assert.match(skill, /\/gui view/);
-  assert.match(skill, /`orche_spawn` sub-workers have no GUI desktop/);
+  assert.match(skill, /orche direct mode main's own `orche_spawn` takes `gui: true`/);
+  assert.match(skill, /Sub-workers that an `orche_task`\n  worker spawns have no GUI desktop/);
   const link = /\]\((\.\.\/\.\.\/node_modules\/@mirsella\/opencode-computer-use-mcp\/skills\/computer-use-mcp\/SKILL\.md)\)/.exec(skill)?.[1];
   assert.ok(link, "links the upstream skill as a reference");
   if (existsSync(join(root, "node_modules/@mirsella/opencode-computer-use-mcp"))) assert.ok(existsSync(join(root, "skills/pi-gui", link)));

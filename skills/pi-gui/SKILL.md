@@ -58,7 +58,9 @@ flow; their instructions say which surface they have.
   submit, publish, purchase, upload or change accounts unless the assignment asks for that step. So an investigation
   that needs clicks stays `answer` + `gui: true`; use `implement` + `gui: true` when files must change.
 - The persistent agent browser profile (saved sign-ins, `workerBrowserProfile`) is offered to writing roles only.
-- `orche_spawn` sub-workers have no GUI desktop.
+- In orche direct mode main's own `orche_spawn` takes `gui: true` per sub-worker, with the same desktop and role rules
+  (a writing-role GUI sub-worker may pass `files: []` when it changes no workspace file). Sub-workers that an `orche_task`
+  worker spawns have no GUI desktop.
 
 ## Sign-in, 2FA, CAPTCHA
 
